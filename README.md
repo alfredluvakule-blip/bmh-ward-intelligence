@@ -115,8 +115,9 @@ SUPABASE_TEST_SERVICE_KEY=<secret key> npm run test:db   # row-level security & 
 ## Deploy to Supabase
 
 1. Create a Supabase project (choose a region close to Tanzania, e.g. `eu-central` or `af-south`).
-2. `npx supabase link --project-ref <ref>` then `npx supabase db push` (applies the migration).
-   Load reference data once with the SQL editor using `supabase/seed.sql`.
+2. `npx supabase link --project-ref <ref>` then `npx supabase db push`, and load `supabase/seed.sql`.
+   Without CLI access: `scripts/build-setup-sql.sh` writes one file (migrations + seed) to paste
+   into the Supabase SQL Editor. It resets the app's tables, so only use it on a new project.
 3. In Auth settings set the Site URL to where the app is hosted, and turn on email confirmation.
 4. The frontend is hosted on Vercel (project `bmh-ward-intelligence`, deploys on every push to `main`;
    `vercel.json` handles page routes). Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Vercel
