@@ -122,8 +122,10 @@ SUPABASE_TEST_SERVICE_KEY=<secret key> npm run test:db   # row-level security & 
 4. The frontend is hosted on Vercel (project `bmh-ward-intelligence`, deploys on every push to `main`;
    `vercel.json` handles page routes). Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Vercel
    project's environment variables and redeploy.
-5. Run the background worker (see above) on any container host (Fly.io, Railway, Render, a VM)
-   with the project's URL and service-role key.
+5. Background worker: `.github/workflows/worker.yml` runs it free on GitHub Actions (every 20 min
+   06:00–22:00 EAT, hourly overnight; exits in seconds when nothing is waiting). Add repository secrets
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. For instant processing run the Docker image on any
+   container host instead.
 6. Enable Point-in-Time Recovery / daily backups in the Supabase project for backup and recovery.
 
 ## Project layout

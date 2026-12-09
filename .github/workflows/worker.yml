@@ -1,0 +1,57 @@
+name: Process uploaded reports
+
+# Free background worker: reads uploaded reports (Word, PDF, Excel, scans, WhatsApp exports).
+# Runs every 20 minutes 06:00–22:00 Tanzania time and hourly overnight. Quits in seconds when
+# nothing is waiting, to stay inside GitHub's free Actions minutes for private repositories.
+# Needs repository secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
+
+on:
+  schedule:
+    - cron: '*/20 3-18 * * *'   # 06:00–21:59 EAT
+    - cron: '0 0-2,19-23 * * *' # hourly overnight
+  workflow_dispatch: {}
+
+concurrency:
+  group: report-worker
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  process:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - name: Anything waiting?
+        id: queue
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::Add the SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY repository secrets"; exit 1
+          fi
+          body=$(curl -sf "$SUPABASE_URL/rest/v1/documents?select=id&processing_status=in.(uploaded,queued,extracting)&limit=1" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY")
+          if [ "$body" = "[]" ]; then echo "Nothing to process."; echo "work=no" >> "$GITHUB_OUTPUT"; else echo "work=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.queue.outputs.work == 'yes'
+      - name: Install OCR and document tools
+        if: steps.queue.outputs.work == 'yes'
+        uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-swa libreoffice-writer-nogui libreoffice-calc-nogui
+          version: 1
+      - uses: actions/setup-node@v4
+        if: steps.queue.outputs.work == 'yes'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.queue.outputs.work == 'yes'
+        run: npm ci --no-audit --no-fund
+      - name: Process waiting reports
+        if: steps.queue.outputs.work == 'yes'
+        run: npm run worker -- --once
+        env:
+          WORKER_CONCURRENCY: '2'
