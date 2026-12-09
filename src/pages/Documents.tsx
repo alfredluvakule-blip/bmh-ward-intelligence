@@ -52,6 +52,12 @@ export function DocumentsPage() {
 
   useEffect(() => { void load() }, [load])
   useEffect(() => { setPage(0) }, [filters, status, kind])
+  // Refresh while documents are being processed in the background
+  useEffect(() => {
+    if (!rows.some((r) => ['uploaded', 'queued', 'extracting', 'classifying'].includes(r.processing_status))) return
+    const t = setInterval(load, 5000)
+    return () => clearInterval(t)
+  }, [rows, load])
 
   async function open(d: DocumentRow, download: boolean) {
     const path = d.storage_path ?? (d.duplicate_of ? (await supabase.from('documents').select('storage_path').eq('id', d.duplicate_of).single()).data?.storage_path : null)
@@ -71,6 +77,7 @@ export function DocumentsPage() {
     <>
       <PageHeader title="All Documents" subtitle="Every report and attachment received, with its source, reporting date, department and processing state. Duplicates are kept for traceability but are never counted twice."
         actions={can(profile, 'upload') ? <Link to="/upload"><Button>Upload reports</Button></Link> : undefined} />
+      <QueueStatus />
       {focusId && <div className="mb-3"><Alert tone="blue">Showing one document. <button className="font-medium underline" onClick={() => { params.delete('id'); setParams(params) }}>Show all documents</button></Alert></div>}
       <FilterBar value={filters} onChange={setFilters} extra={
         <>
@@ -102,9 +109,11 @@ export function DocumentsPage() {
             {rows.map((d) => (
               <tr key={d.id} className={d.id === focusId ? 'bg-teal-50/50' : undefined}>
                 <Td className="max-w-sm">
-                  <p className="truncate font-medium text-slate-800" title={d.original_filename}>{d.original_filename}</p>
-                  <p className="text-xs text-slate-500">{FILE_KIND_LABELS[d.file_kind]} · {formatBytes(d.file_size)}</p>
-                  {d.duplicate_of && <Link to={`/documents?id=${d.duplicate_of}`} className="text-xs text-slate-500 underline">Duplicate of an earlier upload</Link>}
+                  <Link to={`/documents/${d.id}`} className="block truncate font-medium text-teal-800 hover:underline" title={d.original_filename}>{d.original_filename}</Link>
+                  <p className="text-xs text-slate-500">{FILE_KIND_LABELS[d.file_kind]} · {formatBytes(d.file_size)}
+                    {d.section_count > 0 && ` · ${d.section_count} ward report(s)`}{d.message_count > 0 && ` · ${d.message_count} messages`}{d.attachment_count > 0 && ` · ${d.attachment_count} attachment(s)`}</p>
+                  {d.parent_document_id && <Link to={`/documents/${d.parent_document_id}`} className="text-xs text-slate-500 underline">From a WhatsApp export / archive</Link>}
+                  {d.duplicate_of && <Link to={`/documents/${d.duplicate_of}`} className="block text-xs text-slate-500 underline">Duplicate of an earlier upload</Link>}
                 </Td>
                 <Td>
                   {d.department_name ?? <span className="text-amber-700">Not identified</span>}
@@ -116,7 +125,7 @@ export function DocumentsPage() {
                   {d.metadata_source === 'user_verified' && <Badge tone="green">verified</Badge>}
                 </Td>
                 <Td>
-                  <p className="text-xs">{d.batch_source === 'whatsapp_import' ? 'WhatsApp import' : 'Upload'} by {d.uploaded_by_name || 'user'}</p>
+                  <p className="text-xs">{d.whatsapp_sender ? `WhatsApp: ${d.whatsapp_sender}` : `${d.batch_source === 'whatsapp_import' ? 'WhatsApp import' : 'Upload'} by ${d.uploaded_by_name || 'user'}`}</p>
                   <p className="text-xs text-slate-500">{fmtDateTime(d.uploaded_at)}</p>
                 </Td>
                 <Td>
@@ -212,5 +221,34 @@ function EditDocument({ doc, onClose, onSaved }: { doc: DocumentRow; onClose: ()
       <Field label="Reason for correction (optional)"><Textarea rows={2} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></Field>
       {error && <Alert tone="red">{error}</Alert>}
     </Modal>
+  )
+}
+
+interface Queue { waiting: number; running: number; done: number; needs_review: number; failed: number; last_processed_at: string | null }
+function QueueStatus() {
+  const [q, setQ] = useState<Queue | null>(null)
+  useEffect(() => {
+    let live = true
+    const load = () => supabase.rpc('processing_queue_status').then(({ data }) => { if (live) setQ(data as Queue) })
+    void load()
+    const t = setInterval(load, 5000)
+    return () => { live = false; clearInterval(t) }
+  }, [])
+  if (!q) return null
+  const total = q.waiting + q.running + q.done + q.needs_review + q.failed
+  if (!total) return null
+  const pct = Math.round(((q.done + q.needs_review + q.failed) / total) * 100)
+  return (
+    <div className="mb-4 rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-sm">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="font-medium text-slate-700">Background processing</span>
+        <span className="text-slate-500">{q.waiting} waiting · {q.running} in progress · {q.done} done</span>
+        {q.needs_review > 0 && <Link className="text-amber-700 underline" to="/documents?status=needs_review">{q.needs_review} need verification</Link>}
+        {q.failed > 0 && <Link className="text-red-700 underline" to="/documents?status=failed">{q.failed} failed</Link>}
+        {q.last_processed_at && <span className="ml-auto text-xs text-slate-400">Last processed {fmtDateTime(q.last_processed_at)}</span>}
+      </div>
+      <div className="mt-2 h-1.5 rounded bg-slate-100"><div className="h-1.5 rounded bg-teal-600 transition-all" style={{ width: `${pct}%` }} /></div>
+      {q.waiting + q.running > 0 && !q.last_processed_at && <p className="mt-1 text-xs text-slate-500">If nothing moves, the processing worker is not running: see the README (Background worker).</p>}
+    </div>
   )
 }

@@ -14,5 +14,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc -b
+      - run: npx tsc -p tsconfig.worker.json --noEmit
       - run: npm test
       - run: npm run build

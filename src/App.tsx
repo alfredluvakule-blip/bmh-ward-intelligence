@@ -10,6 +10,7 @@ import { Login, PendingApproval, ResetPassword } from './pages/Login'
 import { DashboardPage } from './pages/Dashboard'
 import { UploadPage, WhatsAppImportPage } from './pages/Upload'
 import { DocumentsPage } from './pages/Documents'
+import { DocumentDetailPage } from './pages/DocumentDetail'
 import { DepartmentsPage } from './pages/Departments'
 import { AchievementsPage, CensusPage, ChallengesPage, EquipmentPage, FollowUpPage, LongStayPage, PressureSoresPage } from './pages/Modules'
 import { AnalysisPage, AssistantPage, ReportsPage } from './pages/Upcoming'
@@ -43,6 +44,7 @@ function Shell() {
           <Route path="upload" element={<Guard cap="upload"><UploadPage /></Guard>} />
           <Route path="whatsapp" element={<Guard cap="upload"><WhatsAppImportPage /></Guard>} />
           <Route path="documents" element={<DocumentsPage />} />
+          <Route path="documents/:id" element={<DocumentDetailPage />} />
           <Route path="departments" element={<DepartmentsPage />} />
           <Route path="achievements" element={<AchievementsPage />} />
           <Route path="challenges" element={<ChallengesPage />} />

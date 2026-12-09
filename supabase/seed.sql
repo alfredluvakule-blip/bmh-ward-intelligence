@@ -23,7 +23,7 @@ insert into public.departments (code, name, category, long_stay_threshold_days, 
   ('LAB',   'Laboratory',                     'clinical_support', null, 0, '{Lab,Laboratory,Maabara}'),
   ('RAD',   'Radiology',                      'clinical_support', null, 0, '{Radiology,X-ray,Imaging,CT,MRI,ECHO}'),
   ('PHARM', 'Pharmacy',                       'clinical_support', null, 0, '{Pharmacy,Famasia,Dawa}'),
-  ('NURS',  'Nursing Services Directorate',   'administration',  null, 0, '{DNS,"Nursing Services","Director of Nursing",Supervisor}')
+  ('NURS',  'Nursing Services Directorate',   'administration',  null, 0, '{DNS,"Nursing Services","Director of Nursing"}')
 on conflict (code) do nothing;
 
 insert into public.wards (department_id, code, name, bed_capacity, aliases)

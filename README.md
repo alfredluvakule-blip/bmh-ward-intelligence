@@ -4,13 +4,13 @@ Hospital-wide reporting intelligence for **Benjamin Mkapa Hospital (BMH)**. It t
 department reports shared in WhatsApp groups (Word, PDF, Excel, photos, scans and chat exports, in
 Kiswahili and English) into traceable, searchable management information.
 
-Built in phases. **Phase 1 (this release): interface, authentication, database and secure upload.**
+Built in phases. **Phases 1–2 are done: interface, authentication, database, secure upload, and background extraction (text, OCR, WhatsApp exports, ward-report splitting).**
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Interface, authentication & roles, database, secure upload, duplicate detection, audit trail | ✅ |
-| 2 | Text extraction, OCR, WhatsApp export parsing (messages ↔ attachments) | next |
-| 3 | AI classification and structured extraction (achievements, challenges, modules) | |
+| 2 | Text extraction, OCR, WhatsApp export parsing (messages ↔ attachments), ward/date detection | ✅ |
+| 3 | AI classification and structured extraction (achievements, challenges, modules) | next |
 | 4 | Cross-day challenge tracking, departmental comparison | |
 | 5 | Dashboards and management report generation (Word / PDF / Excel) | |
 | 6 | AI assistant with source citations, exports | |
@@ -45,6 +45,23 @@ Built in phases. **Phase 1 (this release): interface, authentication, database a
 - **Challenges** can never be set to *Resolved* without written evidence (database constraint), and
   every status change and repeat report is kept in the challenge history.
 
+## What works in Phase 2
+
+- **Background worker** (`worker/`) picks uploaded files off a queue (`claim_documents`, safe for
+  several workers at once), with automatic retries and exponential back-off.
+- **Extraction** of Word (.docx and old .doc), PDF, Excel/CSV (.xlsx, .xls, .csv), plain text and
+  images. Tables keep their rows and columns; paragraphs keep their order.
+- **OCR** (Tesseract, Kiswahili + English) for photos and scanned PDF pages, with a confidence score;
+  low-confidence results go to *Needs review*.
+- **WhatsApp exports** (.zip or .txt, Android and iPhone formats): every message with sender and time,
+  attachments linked to the message that shared them and processed as their own documents, missing
+  media flagged, and repeated messages from overlapping exports detected and skipped.
+- **Compiled reports split per ward**: a file with many "Taarifa ya usimamizi wa wodi" sections becomes
+  one report per ward, each with its ward, date, time and shift and where each was found. Dates far
+  from the rest (likely typing mistakes) and dates carried over from an earlier section are flagged.
+- **Document detail page**: processing status, ward reports found, chat messages, attachments,
+  extracted text, *Re-run extraction*, and *Correct ward or date* (saved as a user correction).
+
 ## Reference material
 
 The schema and ward list follow the sample BMH ward management reports ("Taarifa ya usimamizi wa
@@ -66,6 +83,20 @@ npm run dev                   # http://localhost:5173
 
 Create the first account in the app: it becomes the System Administrator.
 
+## Background worker
+
+The worker needs `pdftotext`/`pdftoppm` (poppler), `tesseract` with the `swa` and `eng` languages,
+and LibreOffice (for .doc/.xls). The Docker image in `worker/Dockerfile` has them all.
+
+```bash
+SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SERVICE_ROLE_KEY=<secret key> npm run worker
+# or: docker build -f worker/Dockerfile -t bmh-worker . && docker run --env SUPABASE_URL=... --env SUPABASE_SERVICE_ROLE_KEY=... bmh-worker
+```
+
+Optional settings: `WORKER_CONCURRENCY` (default 2), `POLL_INTERVAL_MS`, `MAX_ATTEMPTS` (default 3),
+`DOCUMENT_TIMEOUT_MS`. `npm run worker -- --once` processes what is waiting and exits.
+The service-role key must only ever be given to the worker, never to the browser app.
+
 ## Tests
 
 ```bash
@@ -84,7 +115,9 @@ SUPABASE_TEST_SERVICE_KEY=<secret key> npm run test:db   # row-level security & 
 3. In Auth settings set the Site URL to where the app is hosted, and turn on email confirmation.
 4. Build the frontend with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set and host `dist/`
    (Vercel, Netlify, or any static host).
-5. Enable Point-in-Time Recovery / daily backups in the Supabase project for backup and recovery.
+5. Run the background worker (see above) on any container host (Fly.io, Railway, Render, a VM)
+   with the project's URL and service-role key.
+6. Enable Point-in-Time Recovery / daily backups in the Supabase project for backup and recovery.
 
 ## Project layout
 
@@ -94,5 +127,6 @@ supabase/seed.sql      BMH departments, wards and aliases (English + Kiswahili)
 src/pages/             one file per screen
 src/components/        layout, upload panel, tables, filters, UI kit
 src/lib/               Supabase client, permissions, file handling, labels
+worker/                background extraction: Word/PDF/Excel/OCR, WhatsApp parser, ward splitting
 tests/                 unit tests and database integration tests
 ```

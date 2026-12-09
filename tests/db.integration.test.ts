@@ -194,6 +194,35 @@ run('database security and workflow', () => {
     expect(icu).toMatchObject({ days_in_period: 2, days_reported: 1, compliance_pct: 50 })
   })
 
+  it('only the background worker can claim documents from the queue', async () => {
+    const { error } = await admin.c.rpc('claim_documents', { p_worker: 'x', p_limit: 1 })
+    expect(error).not.toBeNull()
+    const { data } = await svc().rpc('claim_documents', { p_worker: 'test-worker', p_limit: 5 })
+    expect((data as { id: string }[]).map((d) => d.id)).toContain(icuDoc)
+    const { data: after } = await admin.c.from('documents').select('processing_status, locked_by').eq('id', icuDoc).single()
+    expect(after).toEqual({ processing_status: 'extracting', locked_by: 'test-worker' })
+    await svc().from('documents').update({ processing_status: 'extracted', locked_at: null, locked_by: null }).eq('id', icuDoc)
+  })
+
+  it('ward reports found inside a compiled file are visible per department', async () => {
+    const { data: batch } = await admin.c.from('upload_batches').insert({ uploaded_by: admin.id }).select('id').single()
+    const { data: doc } = await admin.c.from('documents').insert({ batch_id: batch!.id, original_filename: 'compiled.docx', file_kind: 'docx', sha256: sha(`compiled ${tag}`), uploaded_by: admin.id }).select('id').single()
+    await svc().from('document_sections').insert([
+      { document_id: doc!.id, seq: 1, body: 'ICU report', department_id: dept.ICU },
+      { document_id: doc!.id, seq: 2, body: 'EMD report', department_id: dept.EMD },
+    ])
+    const { data: icuSees } = await incharge.c.from('document_sections').select('body').eq('document_id', doc!.id)
+    expect(icuSees).toEqual([{ body: 'ICU report' }])
+    const { data: viewerSees } = await viewer.c.from('document_sections').select('body').eq('document_id', doc!.id)
+    expect(viewerSees).toHaveLength(2)
+    // a ward in-charge cannot move another department's report into theirs
+    const { data: moved } = await incharge.c.from('document_sections').update({ department_id: dept.ICU }).eq('document_id', doc!.id).eq('seq', 2).select('id')
+    expect(moved).toEqual([])
+    // viewers cannot re-run extraction; editors can
+    expect((await viewer.c.rpc('reprocess_document', { p_document_id: doc!.id })).error).not.toBeNull()
+    expect((await admin.c.rpc('reprocess_document', { p_document_id: doc!.id })).error).toBeNull()
+  })
+
   it('anonymous visitors can read nothing', async () => {
     const anon = client()
     for (const t of ['departments', 'documents', 'profiles', 'challenges']) {

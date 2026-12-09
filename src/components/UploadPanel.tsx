@@ -334,7 +334,7 @@ function ItemStatus({ it }: { it: Item }) {
     case 'saving': return <span className="flex items-center gap-1 text-xs text-slate-500"><Loader2 className="h-3 w-3 animate-spin" />Registering…</span>
     case 'done': return (
       <span className="flex items-center gap-1 text-xs text-emerald-700"><CheckCircle2 className="h-4 w-4" />
-        {it.error ?? 'Stored'}{it.documentId && <Link className="ml-1 underline" to={`/documents?id=${it.documentId}`}>view</Link>}</span>
+        {it.error ?? 'Stored'}{it.documentId && <Link className="ml-1 underline" to={`/documents/${it.documentId}`}>view</Link>}</span>
     )
     case 'duplicate': return (
       <span className="flex items-start gap-1 text-xs text-slate-600"><CopyX className="mt-0.5 h-4 w-4 shrink-0" />

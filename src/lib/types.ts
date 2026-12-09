@@ -95,6 +95,51 @@ export interface DocumentRow {
   ward_name: string | null
   uploaded_by_name: string | null
   batch_source: string | null
+  parent_document_id: string | null
+  section_count: number
+  ocr_used: boolean
+  ocr_confidence: number | null
+  processed_at: string | null
+  whatsapp_sender: string | null
+  whatsapp_sent_at: string | null
+  page_count: number | null
+  detected_language: string | null
+  message_count: number
+  attachment_count: number
+}
+
+export interface DocumentSection {
+  id: string
+  document_id: string
+  whatsapp_message_id: string | null
+  seq: number
+  heading: string | null
+  body: string
+  department_id: string | null
+  ward_id: string | null
+  report_date: string | null
+  report_time: string | null
+  shift: ShiftType
+  date_source: 'explicit' | 'inherited' | 'document' | 'message' | 'user' | 'none'
+  ward_source: 'heading' | 'body' | 'document' | 'message' | 'user' | 'none'
+  detection_confidence: number | null
+  missing_items: string[]
+  needs_review: boolean
+  review_reason: string | null
+  verified_at: string | null
+}
+
+export interface WhatsAppMessage {
+  id: string
+  line_number: number
+  sent_at: string | null
+  sender: string | null
+  body: string
+  attachment_filename: string | null
+  attachment_document_id: string | null
+  department_id: string | null
+  is_system_message: boolean
+  duplicate_of: string | null
 }
 
 export interface Notification {
