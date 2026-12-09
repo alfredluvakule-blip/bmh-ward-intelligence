@@ -203,7 +203,7 @@ function WardForm({ value, departments, onClose, onSaved }: { value: Partial<War
       </Field>
       <Field label="Bed capacity"><Input type="number" min={0} value={f.bed_capacity} onChange={(e) => setF({ ...f, bed_capacity: e.target.value })} /></Field>
       <Field label="Aliases" hint="Comma separated"><Input value={f.aliases} onChange={(e) => setF({ ...f, aliases: e.target.value })} /></Field>
-      <Field label="Ward in-charge" hint="Updated automatically from the latest WhatsApp roll-call"><Input value={f.in_charge_name} onChange={(e) => setF({ ...f, in_charge_name: e.target.value })} /></Field>
+      <Field label="Ward in-charge" hint="Also updated when a numbered in-charge – ward list is uploaded"><Input value={f.in_charge_name} onChange={(e) => setF({ ...f, in_charge_name: e.target.value })} /></Field>
       <div className="grid grid-cols-2 items-end gap-3">
         <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={f.expects_daily_report} onChange={(e) => setF({ ...f, expects_daily_report: e.target.checked })} />Expected to report daily</label>
         <Field label="Position on roll-call"><Input type="number" min={1} value={f.roster_order} onChange={(e) => setF({ ...f, roster_order: e.target.value })} /></Field>

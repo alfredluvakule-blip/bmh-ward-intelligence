@@ -152,7 +152,7 @@ describe('document metadata inference', () => {
   })
 })
 
-describe('Daily report roll-call', () => {
+describe('Ward / in-charge list', () => {
   // mirrors the roster wards in supabase/seed.sql
   const roster: OrgUnit[] = [
     ['ORTHO', ['OT&Neuro', 'OT & Neuro', 'Orthopaedic & Neuro', 'Neuro']], ['GS', ['GS', 'General Surgery', 'Surgical Ward']],
@@ -180,18 +180,19 @@ describe('Daily report roll-call', () => {
 15.	Omary Seleman-ICU❎
 16.        Mary Silas-Theatre❎
 17.	Pascal Methusela-EMD❎`
-  it('reads every ward, in-charge and ✅/❎ mark', async () => {
-    const { parseRollCall } = await import('../worker/rollcall')
-    const r = parseRollCall(list, roster)!
+  it('reads every ward and in-charge, ignoring the emoji marks', async () => {
+    const { parseRoster } = await import('../worker/roster')
+    const r = parseRoster(list, roster)!
     expect(r).toHaveLength(17)
     expect(r.map((e) => e.unit?.id)).toEqual(['ORTHO', 'GS', 'URO', 'BMT', 'MMW', 'FMW', 'PAED', 'LABOUR', 'NCU', 'GYN', 'VIP2', 'VIP1', 'PRIV', 'CCU', 'ICU', 'THR', 'EMD'])
-    expect(r.filter((e) => e.submitted).map((e) => e.unit?.id)).toEqual(['MMW', 'PAED', 'VIP2', 'VIP1'])
+    expect(r[4].inCharge).toBe('Amri Msoke')
     expect(r[0]).toMatchObject({ position: 1, inCharge: 'Paul Byarugaba' })
     expect(r[10].inCharge).toBe('Erasmi Yust')
     expect(r[11].inCharge).toBe('Musa Malolo')
   })
   it('ignores ordinary messages', async () => {
-    const { parseRollCall } = await import('../worker/rollcall')
-    expect(parseRollCall('Asante sana ✅\nTaarifa imepokelewa', roster)).toBeNull()
+    const { parseRoster } = await import('../worker/roster')
+    expect(parseRoster('Asante sana ✅\nTaarifa imepokelewa', roster)).toBeNull()
+    expect(parseRoster('1. Dawa zimefika - ICU\nAsante', roster)).toBeNull()
   })
 })

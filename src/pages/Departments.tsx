@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { daysAgoIso, todayIso } from '../lib/format'
 import { DEPARTMENT_CATEGORY_LABELS } from '../lib/labels'
 import type { DepartmentCategory } from '../lib/types'
-import { WardRollCall } from '../components/WardRollCall'
+import { WardDailyReports } from '../components/WardDailyReports'
 import { Alert, Badge, Card, Field, Input, PageHeader, Spinner, Table, Td, Th } from '../components/ui'
 
 interface Row {
@@ -39,7 +39,7 @@ export function DepartmentsPage() {
         <Field label="To"><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
       </div>
       {error && <Alert tone="red">{error}</Alert>}
-      <div className="mb-4"><WardRollCall from={from} to={to} /></div>
+      <div className="mb-4"><WardDailyReports from={from} to={to} /></div>
       <Card title="Reporting compliance by department">
         {!rows ? <Spinner /> : (
           <Table head={<tr><Th>Department</Th><Th>Type</Th><Th>Days reported</Th><Th>Compliance</Th><Th>Reports</Th><Th /></tr>}>

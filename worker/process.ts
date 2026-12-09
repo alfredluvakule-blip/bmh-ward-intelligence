@@ -10,7 +10,7 @@ import { blocksToText, textToBlocks, type Block, type Extraction } from './types
 import { detectSections, matchUnit, parseDate, type DetectedSection, type OrgUnit } from './sections'
 import { looksLikeWhatsApp, parseWhatsAppChat } from './whatsapp'
 import { detectLanguage } from './language'
-import { parseRollCall, type RollCallEntry } from './rollcall'
+import { parseRoster, type RosterEntry } from './roster'
 
 export interface DocRow {
   id: string
@@ -139,12 +139,11 @@ async function saveExtraction(sb: SupabaseClient, doc: DocRow, ex: Extraction, u
     documentShift: doc.shift as DetectedSection['shift'],
   }).map((s) => (fromMessage && s.dateSource === 'document' ? { ...s, dateSource: 'message' as const, reviewReason: s.reviewReason?.replace('date taken from upload details, not the report', 'date taken from the WhatsApp message time') ?? null } : s)) : []
 
-  const roll = text ? parseRollCall(text, units) : null
-  const rollDate = roll ? parseDate(text) ?? doc.report_date ?? doc.whatsapp_sent_at?.slice(0, 10) ?? parseDate(doc.original_filename) : null
-  if (roll) {
-    // A roll-call list is a compliance record, not a ward report
+  const roster = text ? parseRoster(text, units) : null
+  if (roster) {
+    // A ward / in-charge list is reference data, not a ward report
     sections.length = 0
-    ex.warnings.push(...await recordRollCall(sb, doc.id, roll, rollDate, null))
+    ex.warnings.push(...await recordRoster(sb, roster))
   }
   await sb.from('document_sections').delete().eq('document_id', doc.id)
   if (sections.length) await insertChunks(sb, 'document_sections', sectionRows(doc.id, sections))
@@ -154,7 +153,7 @@ async function saveExtraction(sb: SupabaseClient, doc: DocRow, ex: Extraction, u
   if (!text) reasons.push('No readable text was found')
   if (ex.ocrUsed && (ex.ocrConfidence ?? 0) < LOW_OCR_CONFIDENCE) reasons.push(`Low OCR confidence (${ex.ocrConfidence}%): check the text against the original`)
   if (sections.length && sections.every((s) => s.needsReview)) reasons.push('Ward or date could not be identified')
-  const needsReview = (!!roll && !rollDate) || !text || (ex.ocrUsed && (ex.ocrConfidence ?? 0) < LOW_OCR_CONFIDENCE) || (sections.length > 0 && sections.every((s) => s.needsReview)) || inferred.warnings.length > 0
+  const needsReview = !text || (ex.ocrUsed && (ex.ocrConfidence ?? 0) < LOW_OCR_CONFIDENCE) || (sections.length > 0 && sections.every((s) => s.needsReview)) || inferred.warnings.length > 0
 
   await sb.from('documents').update({
     extracted_text: text,
@@ -249,15 +248,11 @@ async function processChat(sb: SupabaseClient, doc: DocRow, chatText: string, fi
   // Substantive typed reports become sections
   const sectionData: Record<string, unknown>[] = []
   let seq = 0
-  const rollCallNotes: string[] = []
+  const rosterNotes: string[] = []
   for (const [mi, m] of messages.entries()) {
     if (m.isSystem || isRepeat(mi)) continue
-    const roll = parseRollCall(m.body, units)
-    if (roll) {
-      const date = parseDate(m.body) ?? m.sentAt?.slice(0, 10) ?? null
-      rollCallNotes.push(...await recordRollCall(sb, doc.id, roll, date, idByLine.get(m.lineNumber) ?? null))
-      continue
-    }
+    const roster = parseRoster(m.body, units)
+    if (roster) { rosterNotes.push(...await recordRoster(sb, roster)); continue }
     if (m.body.trim().length < 60) continue
     const msgDate = m.sentAt?.slice(0, 10) ?? null
     const head = m.body.split('\n').slice(0, 4).join('\n')
@@ -318,7 +313,7 @@ async function processChat(sb: SupabaseClient, doc: DocRow, chatText: string, fi
   if (missingMedia) notes.push(`${missingMedia} attachment(s) were exported without media; export again with "Include media" to read them`)
   const missingFiles = messages.filter((m) => m.attachment && !files.has(m.attachment) && !files.has(m.attachment.split('/').pop()!)).length
   if (missingFiles) notes.push(`${missingFiles} attachment(s) mentioned in the chat were not in the upload`)
-  notes.push(...rollCallNotes)
+  notes.push(...rosterNotes)
 
   await sb.from('documents').update({
     extracted_text: chatText.slice(0, 2_000_000),
@@ -419,35 +414,8 @@ function mime(name: string): string {
 
 export type { Block }
 
-/**
- * Saves a ✅/❎ roll-call as daily submission marks per ward and keeps each ward's in-charge name
- * up to date. Marks a user corrected by hand are never overwritten. Returns notes for the document.
- */
-export async function recordRollCall(sb: SupabaseClient, documentId: string, entries: RollCallEntry[], date: string | null, messageId: string | null): Promise<string[]> {
-  const notes: string[] = []
-  const wards = entries.filter((e) => e.unit?.kind === 'ward')
-  const unmatched = entries.filter((e) => e.unit?.kind !== 'ward')
-  if (unmatched.length) notes.push(`Roll-call: ward not recognised for ${unmatched.map((e) => `"${e.unitText}"`).join(', ')}; add it as an alias in Settings`)
-  for (const e of wards) if (e.inCharge) await sb.from('wards').update({ in_charge_name: e.inCharge }).eq('id', e.unit!.id)
-  if (!date) {
-    notes.push('Roll-call found but its date is unknown, so submissions were not recorded')
-    return notes
-  }
-  const { data: manual } = await sb.from('ward_submissions').select('ward_id').eq('report_date', date).eq('source', 'user')
-  const keep = new Set((manual ?? []).map((r) => r.ward_id))
-  const rows = wards.filter((e) => !keep.has(e.unit!.id)).map((e) => ({
-    ward_id: e.unit!.id,
-    department_id: e.unit!.departmentId,
-    report_date: date,
-    submitted: e.submitted,
-    in_charge_name: e.inCharge,
-    source: 'roll_call',
-    source_document_id: documentId,
-    whatsapp_message_id: messageId,
-    source_line: e.line.slice(0, 300),
-  }))
-  if (rows.length) await sb.from('ward_submissions').upsert(rows, { onConflict: 'ward_id,report_date' }).throwOnError()
-  const yes = wards.filter((e) => e.submitted).length
-  notes.push(`Roll-call for ${date}: ${yes} of ${wards.length} wards marked as reported`)
-  return notes
+/** Keeps each roster ward's in-charge name up to date from a posted ward / in-charge list. */
+export async function recordRoster(sb: SupabaseClient, entries: RosterEntry[]): Promise<string[]> {
+  for (const e of entries) if (e.inCharge) await sb.from('wards').update({ in_charge_name: e.inCharge }).eq('id', e.unit!.id)
+  return [`Ward in-charge list: ${entries.filter((e) => e.inCharge).length} in-charge name(s) updated`]
 }

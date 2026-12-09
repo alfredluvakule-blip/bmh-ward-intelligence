@@ -20,7 +20,7 @@ const PAGE = 50
 export function DocumentsPage() {
   const [params, setParams] = useSearchParams()
   const { profile } = useAuth()
-  const [filters, setFilters] = useState<FilterState>({ ...emptyFilters(), departmentId: params.get('department') ?? '' })
+  const [filters, setFilters] = useState<FilterState>({ ...emptyFilters(), departmentId: params.get('department') ?? '', wardId: params.get('ward') ?? '' })
   const [status, setStatus] = useState<string>(params.get('status') ?? '')
   const [kind, setKind] = useState<string>('')
   const [page, setPage] = useState(0)
