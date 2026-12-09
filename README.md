@@ -118,8 +118,9 @@ SUPABASE_TEST_SERVICE_KEY=<secret key> npm run test:db   # row-level security & 
 2. `npx supabase link --project-ref <ref>` then `npx supabase db push` (applies the migration).
    Load reference data once with the SQL editor using `supabase/seed.sql`.
 3. In Auth settings set the Site URL to where the app is hosted, and turn on email confirmation.
-4. Build the frontend with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` set and host `dist/`
-   (Vercel, Netlify, or any static host).
+4. The frontend is hosted on Vercel (project `bmh-ward-intelligence`, deploys on every push to `main`;
+   `vercel.json` handles page routes). Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the Vercel
+   project's environment variables and redeploy.
 5. Run the background worker (see above) on any container host (Fly.io, Railway, Render, a VM)
    with the project's URL and service-role key.
 6. Enable Point-in-Time Recovery / daily backups in the Supabase project for backup and recovery.
