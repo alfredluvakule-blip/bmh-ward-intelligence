@@ -69,7 +69,7 @@ export default function App() {
   if (!isConfigured) {
     return (
       <div className="mx-auto mt-20 max-w-lg p-6">
-        <Alert tone="red">Supabase is not configured. Copy <code>.env.example</code> to <code>.env.local</code> and set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.</Alert>
+        <Alert tone="amber">This site is not connected to its database yet. An administrator needs to set <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> (in Vercel: Project → Settings → Environment Variables, then redeploy; locally: in <code>.env.local</code>).</Alert>
       </div>
     )
   }
