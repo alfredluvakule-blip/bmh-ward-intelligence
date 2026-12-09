@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { daysAgoIso, todayIso } from '../lib/format'
 import { DEPARTMENT_CATEGORY_LABELS } from '../lib/labels'
 import type { DepartmentCategory } from '../lib/types'
+import { WardRollCall } from '../components/WardRollCall'
 import { Alert, Badge, Card, Field, Input, PageHeader, Spinner, Table, Td, Th } from '../components/ui'
 
 interface Row {
@@ -32,13 +33,14 @@ export function DepartmentsPage() {
 
   return (
     <>
-      <PageHeader title="Department Reports" subtitle="Reporting compliance per department: on how many days of the period each department submitted at least one report. Departments keep their own reporting formats." />
+      <PageHeader title="Department Reports" subtitle="Daily reporting per ward and per department: on how many days of the period each department submitted at least one report. Departments keep their own reporting formats." />
       <div className="mb-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:w-1/2">
         <Field label="From"><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="To"><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
       </div>
       {error && <Alert tone="red">{error}</Alert>}
-      <Card title="Reporting compliance">
+      <div className="mb-4"><WardRollCall from={from} to={to} /></div>
+      <Card title="Reporting compliance by department">
         {!rows ? <Spinner /> : (
           <Table head={<tr><Th>Department</Th><Th>Type</Th><Th>Days reported</Th><Th>Compliance</Th><Th>Reports</Th><Th /></tr>}>
             {rows.map((r) => {

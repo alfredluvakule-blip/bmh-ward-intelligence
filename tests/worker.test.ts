@@ -151,3 +151,47 @@ describe('document metadata inference', () => {
     expect(r.patch.report_date).toBe('2026-12-01')
   })
 })
+
+describe('Daily report roll-call', () => {
+  // mirrors the roster wards in supabase/seed.sql
+  const roster: OrgUnit[] = [
+    ['ORTHO', ['OT&Neuro', 'OT & Neuro', 'Orthopaedic & Neuro', 'Neuro']], ['GS', ['GS', 'General Surgery', 'Surgical Ward']],
+    ['URO', ['Urology', 'Urology ward']], ['BMT', ['BMT', 'BMT ward']], ['MMW', ['MMW', 'Male Medical Ward', 'Internal I', 'Internal II', 'IF']],
+    ['FMW', ['FMW', 'Female Medical Ward']], ['PAED', ['Paediatric', 'Pediatric', 'Pediatrick', 'Paediatric ward']],
+    ['LABOUR', ['Labour ward', 'Labour']], ['NCU', ['NICU', 'NCU']], ['GYN', ['GYN', 'Gynae', 'Gynaecology']],
+    ['VIP2', ['VIP 2', 'VIP2', 'VIP II']], ['VIP1', ['VIP 1', 'VIP1', 'VIP I']], ['PRIV', ['Private', 'Private Ward']],
+    ['CCU', ['CCU']], ['ICU', ['ICU']], ['THR', ['Theatre', 'OT']], ['EMD', ['EMD']],
+  ].map(([code, aliases]) => ({ id: code as string, departmentId: 'd', name: code as string, aliases: aliases as string[], kind: 'ward' as const }))
+  const list = `this are ward
+1.	Paul Byarugaba-OT&Neuro❎
+2.	Alex  Gogadi Patrick– GS❎
+3.	Rhoda Mdoe- Urology ward❎
+4.	Aleni  Patrick –BMT ward❎
+5.	Amri Msoke-Male medical ward✅
+6.	Japhet Lobo-Female Medical ward❎
+7.	Idd Idd-Pediatrick ward✅
+8.	Alex Linje– Labour ward❎
+9.	Neema Gwehela- NICU❎
+10.	Joyce Anderson – GYN❎
+11.	.Erasmi Yust – VIP II✅
+12.	Musa Malolo] – VIP I✅
+13.	Christina Benny – Private ward❎
+14.	Daniel Manusa –CCU❎
+15.	Omary Seleman-ICU❎
+16.        Mary Silas-Theatre❎
+17.	Pascal Methusela-EMD❎`
+  it('reads every ward, in-charge and ✅/❎ mark', async () => {
+    const { parseRollCall } = await import('../worker/rollcall')
+    const r = parseRollCall(list, roster)!
+    expect(r).toHaveLength(17)
+    expect(r.map((e) => e.unit?.id)).toEqual(['ORTHO', 'GS', 'URO', 'BMT', 'MMW', 'FMW', 'PAED', 'LABOUR', 'NCU', 'GYN', 'VIP2', 'VIP1', 'PRIV', 'CCU', 'ICU', 'THR', 'EMD'])
+    expect(r.filter((e) => e.submitted).map((e) => e.unit?.id)).toEqual(['MMW', 'PAED', 'VIP2', 'VIP1'])
+    expect(r[0]).toMatchObject({ position: 1, inCharge: 'Paul Byarugaba' })
+    expect(r[10].inCharge).toBe('Erasmi Yust')
+    expect(r[11].inCharge).toBe('Musa Malolo')
+  })
+  it('ignores ordinary messages', async () => {
+    const { parseRollCall } = await import('../worker/rollcall')
+    expect(parseRollCall('Asante sana ✅\nTaarifa imepokelewa', roster)).toBeNull()
+  })
+})

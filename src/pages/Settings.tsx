@@ -104,13 +104,14 @@ function DepartmentsSettings() {
         </Table>
       </Card>
       <Card title="Wards" actions={<Button onClick={() => setEditWard({ aliases: [], active: true })}><Plus className="h-4 w-4" />Add ward</Button>}>
-        <Table head={<tr><Th>Code</Th><Th>Ward</Th><Th>Department</Th><Th>Bed capacity</Th><Th>Aliases</Th><Th /></tr>}>
+        <Table head={<tr><Th>Code</Th><Th>Ward</Th><Th>Department</Th><Th>In-charge</Th><Th>Daily report</Th><Th>Aliases</Th><Th /></tr>}>
           {wards.map((w) => (
             <tr key={w.id} className={w.active ? '' : 'opacity-50'}>
               <Td className="font-mono text-xs">{w.code}</Td>
               <Td className="font-medium">{w.name}</Td>
               <Td>{departments.find((d) => d.id === w.department_id)?.name}</Td>
-              <Td>{w.bed_capacity ?? '—'}</Td>
+              <Td>{w.in_charge_name ?? '—'}</Td>
+              <Td>{w.expects_daily_report ? `Yes (#${w.roster_order ?? '?'})` : 'No'}</Td>
               <Td className="max-w-xs text-xs text-slate-500">{w.aliases.join(', ')}</Td>
               <Td><Button variant="ghost" onClick={() => setEditWard(w)}>Edit</Button></Td>
             </tr>
@@ -174,13 +175,15 @@ function WardForm({ value, departments, onClose, onSaved }: { value: Partial<War
   const [f, setF] = useState({
     code: value.code ?? '', name: value.name ?? '', department_id: value.department_id ?? '',
     bed_capacity: value.bed_capacity?.toString() ?? '', aliases: (value.aliases ?? []).join(', '), active: value.active ?? true,
+    in_charge_name: value.in_charge_name ?? '', expects_daily_report: value.expects_daily_report ?? false, roster_order: value.roster_order?.toString() ?? '',
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   async function save() {
     setBusy(true); setError(null)
     const row = { code: f.code.trim().toUpperCase(), name: f.name.trim(), department_id: f.department_id,
-      bed_capacity: f.bed_capacity ? Number(f.bed_capacity) : null, aliases: splitAliases(f.aliases), active: f.active }
+      bed_capacity: f.bed_capacity ? Number(f.bed_capacity) : null, aliases: splitAliases(f.aliases), active: f.active,
+      in_charge_name: f.in_charge_name.trim() || null, expects_daily_report: f.expects_daily_report, roster_order: f.roster_order ? Number(f.roster_order) : null }
     const { error } = value.id ? await supabase.from('wards').update(row).eq('id', value.id) : await supabase.from('wards').insert(row)
     setBusy(false)
     if (error) setError(error.message); else onSaved()
@@ -200,6 +203,11 @@ function WardForm({ value, departments, onClose, onSaved }: { value: Partial<War
       </Field>
       <Field label="Bed capacity"><Input type="number" min={0} value={f.bed_capacity} onChange={(e) => setF({ ...f, bed_capacity: e.target.value })} /></Field>
       <Field label="Aliases" hint="Comma separated"><Input value={f.aliases} onChange={(e) => setF({ ...f, aliases: e.target.value })} /></Field>
+      <Field label="Ward in-charge" hint="Updated automatically from the latest WhatsApp roll-call"><Input value={f.in_charge_name} onChange={(e) => setF({ ...f, in_charge_name: e.target.value })} /></Field>
+      <div className="grid grid-cols-2 items-end gap-3">
+        <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={f.expects_daily_report} onChange={(e) => setF({ ...f, expects_daily_report: e.target.checked })} />Expected to report daily</label>
+        <Field label="Position on roll-call"><Input type="number" min={1} value={f.roster_order} onChange={(e) => setF({ ...f, roster_order: e.target.value })} /></Field>
+      </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />Active</label>
       {error && <Alert tone="red">{error}</Alert>}
     </Modal>

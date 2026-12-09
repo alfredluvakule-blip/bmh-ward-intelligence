@@ -70,6 +70,9 @@ export interface Ward {
   bed_capacity: number | null
   aliases: string[]
   active: boolean
+  in_charge_name: string | null
+  expects_daily_report: boolean
+  roster_order: number | null
 }
 
 export interface DocumentRow {

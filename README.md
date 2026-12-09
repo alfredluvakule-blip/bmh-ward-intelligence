@@ -59,6 +59,10 @@ Built in phases. **Phases 1–2 are done: interface, authentication, database, s
 - **Compiled reports split per ward**: a file with many "Taarifa ya usimamizi wa wodi" sections becomes
   one report per ward, each with its ward, date, time and shift and where each was found. Dates far
   from the rest (likely typing mistakes) and dates carried over from an earlier section are flagged.
+- **Daily ward roll-call**: the 17 wards on the official roster (Settings → wards, *Expected to report
+  daily*) are tracked per day. ✅/❎ roll-call lists posted in WhatsApp (or uploaded as text) are read
+  automatically, keep each ward's in-charge name current, and can be corrected by hand on the
+  Department Reports page. A ward also counts as reported when its report for that date is found.
 - **Document detail page**: processing status, ward reports found, chat messages, attachments,
   extracted text, *Re-run extraction*, and *Correct ward or date* (saved as a user correction).
 

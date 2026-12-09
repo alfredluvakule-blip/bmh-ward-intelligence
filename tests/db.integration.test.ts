@@ -223,6 +223,25 @@ run('database security and workflow', () => {
     expect((await admin.c.rpc('reprocess_document', { p_document_id: doc!.id })).error).toBeNull()
   })
 
+  it('daily ward roll-call: worker marks, hand corrections, per-ward compliance', async () => {
+    const { data: icuWard } = await svc().from('wards').select('id').eq('code', 'ICU').single()
+    const { data: emdWard } = await svc().from('wards').select('id').eq('code', 'EMD').single()
+    await svc().from('ward_submissions').upsert([
+      { ward_id: icuWard!.id, department_id: dept.ICU, report_date: '2026-11-01', submitted: false, source: 'roll_call' },
+      { ward_id: emdWard!.id, department_id: dept.EMD, report_date: '2026-11-01', submitted: true, source: 'roll_call' },
+    ], { onConflict: 'ward_id,report_date' }).throwOnError()
+    // users cannot pretend to be the roll-call, or mark another department's ward
+    expect((await incharge.c.from('ward_submissions').upsert({ ward_id: icuWard!.id, report_date: '2026-11-02', submitted: true, source: 'roll_call', recorded_by: incharge.id }, { onConflict: 'ward_id,report_date' })).error).not.toBeNull()
+    expect((await incharge.c.from('ward_submissions').upsert({ ward_id: emdWard!.id, report_date: '2026-11-01', submitted: false, source: 'user', recorded_by: incharge.id }, { onConflict: 'ward_id,report_date' })).error).not.toBeNull()
+    // the ICU in-charge corrects their own ward's day
+    expect((await incharge.c.from('ward_submissions').upsert({ ward_id: icuWard!.id, report_date: '2026-11-01', submitted: true, source: 'user', recorded_by: incharge.id }, { onConflict: 'ward_id,report_date' })).error).toBeNull()
+    const { data: own } = await incharge.c.rpc('ward_compliance', { p_from: '2026-11-01', p_to: '2026-11-02' })
+    expect((own as { ward_name: string }[]).map((r) => r.ward_name)).toEqual(['ICU'])
+    expect((own as unknown[])[0]).toMatchObject({ days_in_period: 2, days_reported: 1, days_marked_missing: 0, days_unknown: 1, compliance_pct: 50 })
+    const { data: all } = await viewer.c.rpc('ward_compliance', { p_from: '2026-11-01', p_to: '2026-11-01' })
+    expect(all as unknown[]).toHaveLength(17)
+  })
+
   it('anonymous visitors can read nothing', async () => {
     const anon = client()
     for (const t of ['departments', 'documents', 'profiles', 'challenges']) {
